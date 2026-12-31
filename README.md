@@ -1,34 +1,124 @@
 # Estudioso
 
-Planejador de estudos com React, Laravel e PostgreSQL.
+Aplicação web para organizar planos de estudo, fases, materiais e sessões em um calendário semanal. O dashboard acompanha o progresso e o tempo dedicado aos estudos.
+
+## Funcionalidades
+
+- Dashboard com resumo de progresso, horas estudadas e sessões.
+- Criação e organização de planos, fases e materiais.
+- Planejamento semanal com sessões agendadas, duração, checklist e registro de progresso.
+- Reorganização das sessões pendentes conforme os dias de estudo definidos.
+- Materiais em links ou arquivos PDF (até 30 MB).
+- Importação de fases e sessões por planilhas Excel (`.xlsx`) e de materiais por planilha.
+- Backup do banco de dados PostgreSQL em formato `.dump`.
+
+## Tecnologias
+
+- **Frontend:** React, TypeScript e Vite.
+- **Backend:** PHP 8.4 e Laravel 13.
+- **Banco de dados:** PostgreSQL 16.
+- **Ambiente com Docker:** Docker Compose.
 
 ## Executar com Docker
 
-Requer Docker Desktop com o Compose disponível:
+Requisitos: Docker Desktop com Docker Compose.
+
+Na raiz do repositório, execute:
 
 ```bash
 docker compose up --build
 ```
 
-Abra `http://localhost:5174`. A API Laravel fica em `http://localhost:8001/api` e o PostgreSQL é provisionado internamente no Compose.
+Acesse:
 
-O backend não executa migrations nem seeds automaticamente ao iniciar. Em uma instalação nova, inicialize o banco com `docker compose exec backend php artisan migrate --seed --force`. Quando novas migrations forem adicionadas a uma instalação existente, aplique-as com `docker compose exec backend php artisan migrate --force`.
+- Aplicação: <http://localhost:5174>
+- API: <http://localhost:8001/api>
 
-Os PDFs enviados ficam em `backend/storage/app/public`, persistidos fora do container para sobreviverem a rebuilds. Antes de recriar um container existente pela primeira vez com esse volume, copie os arquivos atuais para essa pasta com `docker compose cp backend:/var/www/html/storage/app/public/. ./backend/storage/app/public/`. Se algum PDF já não existir no container, será necessário enviá-lo novamente.
+O PostgreSQL é iniciado pelo Compose e seus dados são mantidos no volume `postgres_data`. Em uma instalação nova, crie as tabelas e os dados iniciais:
+
+```bash
+docker compose exec backend php artisan migrate --seed --force
+```
+
+Depois de adicionar migrations a uma instalação existente, aplique-as com:
+
+```bash
+docker compose exec backend php artisan migrate --force
+```
+
+Os arquivos enviados ficam em `backend/storage/app/public`, montado no container para persistirem entre recriações. Se estiver migrando de uma instalação antiga que ainda guardava PDFs apenas no container, copie-os antes de recriá-lo:
+
+```bash
+docker compose cp backend:/var/www/html/storage/app/public/. ./backend/storage/app/public/
+```
+
+Se algum arquivo já não estiver no container, será necessário enviá-lo novamente pela aplicação.
+
+Para parar os serviços, execute `docker compose down`. Os dados do banco permanecem no volume; para removê-los também, use `docker compose down --volumes`.
 
 ## Desenvolvimento local
 
-- Backend: `cd backend`, configure o `.env` para PostgreSQL, execute `composer install`, `php artisan migrate --seed` e `php artisan serve`.
-- Frontend: `cd frontend`, execute `npm install` e `npm run dev`.
+Requisitos: PHP 8.3 ou superior, Composer, Node.js e npm, além de uma instância PostgreSQL acessível.
 
-O Vite encaminha chamadas `/api` para `http://localhost:8000` no desenvolvimento local.
+### Backend
 
-## Recursos
+No terminal, a partir da raiz do repositório:
 
-- Dashboard com período, agenda semanal, sessões, progresso e horas.
-- Cadastro de planos, sessões, fases e materiais por link ou PDF (até 30 MB), com importação de links por Excel.
-- Importação de fases e sessões por planilhas Excel (.xlsx).
-- Download de backup PostgreSQL em formato `.dump`.
-- Exclusão de planos com remoção das sessões, fases e materiais vinculados.
-- Calendário semanal, redistribuição de todas as sessões pendentes nos dias definidos, edição e atualização de status das sessões.
-- API JSON em `/api/dashboard`, `/api/backup` (download do backup PostgreSQL), `/api/plans` (incluindo `DELETE /api/plans/{id}`), `/api/sessions` (incluindo `DELETE /api/sessions`, `POST /api/sessions/import`, `PATCH /api/sessions/{id}` e `POST /api/sessions/replan`), `/api/phases` (incluindo `POST /api/phases/import`) e `/api/materials`.
+```powershell
+cd backend
+composer install
+Copy-Item .env.example .env
+```
+
+No `.env`, configure `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` e `DB_PASSWORD` para sua instância PostgreSQL. Em seguida:
+
+```bash
+php artisan key:generate
+php artisan migrate --seed
+php artisan serve
+```
+
+O backend ficará disponível em <http://localhost:8000>.
+
+### Frontend
+
+Em outro terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Abra o endereço informado pelo Vite (por padrão, <http://localhost:5173>). Durante o desenvolvimento, o Vite encaminha as chamadas `/api` para `http://localhost:8000`.
+
+### Verificações
+
+Para executar os testes do backend:
+
+```bash
+cd backend
+php artisan test
+```
+
+Para verificar e gerar a versão de produção do frontend:
+
+```bash
+cd frontend
+npm run lint
+npm run build
+```
+
+## API
+
+Os endpoints estão sob o prefixo `/api`. Entre os principais grupos estão:
+
+| Recurso | Endpoints |
+| --- | --- |
+| Dashboard e backup | `GET /dashboard`, `GET /backup` |
+| Planos | `GET/POST /plans`, `PATCH/DELETE /plans/{id}` |
+| Sessões | `GET/POST /sessions`, `PATCH /sessions/{id}`, `POST /sessions/import`, `POST /sessions/replan` |
+| Fases | `GET/POST /phases`, `PATCH/DELETE /phases/{id}`, `POST /phases/import` |
+| Materiais | `GET/POST /materials`, `PATCH/DELETE /materials/{id}`, `POST /materials/import` |
+
+Consulte `backend/routes/api.php` para a lista completa de rotas.
